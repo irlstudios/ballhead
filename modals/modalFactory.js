@@ -1,4 +1,4 @@
-const { ModalBuilder, ActionRowBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
+const { ModalBuilder, ActionRowBuilder, TextInputBuilder, TextInputStyle, TextDisplayBuilder } = require('discord.js');
 const modalConfig = require('./modalConfig');
 const logger = require('../utils/logger');
 
@@ -12,6 +12,11 @@ function createModal(type) {
     const modal = new ModalBuilder()
         .setCustomId(type)
         .setTitle(config.title);
+
+    // Optional text shown above the inputs (it counts toward Discord's 5-component limit).
+    if (config.notice) {
+        modal.addTextDisplayComponents(new TextDisplayBuilder().setContent(config.notice));
+    }
 
     config.fields.forEach(field => {
         const textInput = new TextInputBuilder()

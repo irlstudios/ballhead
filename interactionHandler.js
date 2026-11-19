@@ -16,6 +16,7 @@ const { handleFfOfficialApplicationSubmission, handleFfOfficialApplicationApprov
 const { handleBugSquasherApplicationSubmission, handleBugSquasherApplicationApprove, handleBugSquasherApplicationReject } = require('./handlers/bug_squasher');
 const { handleEmhApplicationSubmission, handleEmhApplicationApprove, handleEmhApplicationReject } = require('./handlers/emh_applications');
 const { handleCdtApplicationSubmission, handleCdtApplicationApprove, handleCdtApplicationReject } = require('./handlers/cdt_applications');
+const { handleTbApplicationSubmission } = require('./handlers/tb_applications');
 const { handleTbProCcApplicationSubmission, handleTbProCcApplicationApprove, handleTbProCcApplicationReject } = require('./handlers/tb_pro_cc_applications');
 const { handleCdtDownloadButton } = require('./handlers/cdt_designs');
 const { handleApplyBaseLeagueModal, handleApproveLeague, handleDenyLeagueModal, handleDenyLeagueButton } = require('./handlers/leagues');
@@ -261,6 +262,7 @@ const handleModalSubmit = async (interaction) => {
         'bugSquasherApplicationModal': () => handleBugSquasherApplicationSubmission(interaction),
         'emhApplicationModal': () => handleEmhApplicationSubmission(interaction),
         'communityDesignerApplicationModal': () => handleCdtApplicationSubmission(interaction),
+        'tbApplicationModal': () => handleTbApplicationSubmission(interaction),
         'tbProCcApplicationModal': () => handleTbProCcApplicationSubmission(interaction),
         'generateTemplateModal_kotc': () => handleGenerateTemplateModal(interaction),
         'generateTemplateModal_gc': () => handleGenerateTemplateModal(interaction),
