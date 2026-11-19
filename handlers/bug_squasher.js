@@ -19,6 +19,7 @@ const {
     CBS_APPLICATIONS_CHANNEL_ID,
     COMMUNITY_BUG_SQUASHER_ROLE_ID,
 } = require('../config/constants');
+const { repLine } = require('../utils/rep_summary');
 
 const SUBTITLE = 'Community Bug Squasher Application';
 const isYes = (value) => value.trim().toLowerCase().startsWith('y');
@@ -105,6 +106,7 @@ const handleBugSquasherApplicationSubmission = async (interaction) => {
             subtitle: member.user.tag,
             lines: [
                 `**Applicant:** <@${discordId}>`,
+                await repLine(discordId),
                 `**Aware of CBS requirements:** ${requirementsAware ? 'Yes' : 'No'}`,
                 `**Aware applying is not a guarantee:** ${noGuaranteeAware ? 'Yes' : 'No'}`,
                 `**Aware TOS breaks / begging can bar the role:** ${tosAware ? 'Yes' : 'No'}`,
