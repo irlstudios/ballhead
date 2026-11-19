@@ -265,6 +265,15 @@ const modalConfig = {
             },
         ],
     },
+    'tbApplicationModal': {
+        title: 'True Baller Application',
+        notice: '**Before you apply:** Violations or loopholes may result in disqualification without notice. TB status may be revoked for inactivity or misconduct. Repeatedly asking or begging for the role may significantly reduce your chances.',
+        fields: [
+            { id: 'tbUsername', label: 'In-game username', style: 'Short', required: true, maxLength: 50 },
+            { id: 'tbAgree', label: 'Do you agree to all TB program rules?', placeholder: 'Yes/No', style: 'Short', required: true, maxLength: 10 },
+            { id: 'tbMeaning', label: 'What does "True Baller" mean to you?', style: 'Paragraph', required: true, maxLength: 1000 },
+        ],
+    },
     'bugSquasherApplicationModal': {
         title: 'Community Bug Squasher Application',
         fields: [
