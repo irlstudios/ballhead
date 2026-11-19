@@ -14,7 +14,8 @@ const LAST_COLUMN = columnName(SHEET_HEADER.length);
 // Quoted because the tab name contains a space. The API tolerates it unquoted
 // today, but quoting is the documented form and costs nothing.
 const HEADER_RANGE = `'${HOST_SESSION_SHEET_TAB}'!A1:${LAST_COLUMN}1`;
-const APPEND_RANGE = `'${HOST_SESSION_SHEET_TAB}'!A:${LAST_COLUMN}`;
+const DATE_COLUMN_RANGE = `'${HOST_SESSION_SHEET_TAB}'!A:A`;
+const GRID_HEADROOM = 500;
 
 // The tab starts empty, so the first write lays down the header. Compared by
 // width rather than mere presence, so a sheet someone cleared by hand gets its
@@ -33,20 +34,60 @@ const ensureHeaderRow = async (sheets) => {
     });
 };
 
+// The next row is found from column A and written explicitly. values.append was
+// used before, but its table detection latched onto a stray block someone left in
+// column F and wrote every row from 11/14 five columns right, out of the Dashboard.
+const nextRowNumber = async (sheets) => {
+    const { data } = await sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_HOST_SESSIONS,
+        range: DATE_COLUMN_RANGE,
+    });
+    return (data.values?.length || 0) + 1;
+};
+
+// values.update cannot write past the grid the way append could, so add rows first.
+const ensureGridRows = async (sheets, rowNumber) => {
+    const { data } = await sheets.spreadsheets.get({
+        spreadsheetId: SPREADSHEET_HOST_SESSIONS,
+        fields: 'sheets.properties(sheetId,title,gridProperties.rowCount)',
+    });
+    const tab = data.sheets.find((sheet) => sheet.properties.title === HOST_SESSION_SHEET_TAB).properties;
+    if (rowNumber <= tab.gridProperties.rowCount) return;
+    await sheets.spreadsheets.batchUpdate({
+        spreadsheetId: SPREADSHEET_HOST_SESSIONS,
+        requestBody: { requests: [{ appendDimension: {
+            sheetId: tab.sheetId,
+            dimension: 'ROWS',
+            length: rowNumber - tab.gridProperties.rowCount + GRID_HEADROOM,
+        } }] },
+    });
+};
+
+const writeRow = async (row) => {
+    const sheets = await getSheetsClient();
+    await ensureHeaderRow(sheets);
+    const rowNumber = await nextRowNumber(sheets);
+    await ensureGridRows(sheets, rowNumber);
+    await sheets.spreadsheets.values.update({
+        spreadsheetId: SPREADSHEET_HOST_SESSIONS,
+        range: `'${HOST_SESSION_SHEET_TAB}'!A${rowNumber}:${LAST_COLUMN}${rowNumber}`,
+        valueInputOption: 'USER_ENTERED',
+        requestBody: { values: [row] },
+    });
+};
+
+// Writes run one at a time so two sessions ending together cannot pick the same row.
+// ponytail: in-process queue only, fine while one bot instance writes this tab.
+let writeQueue = Promise.resolve();
+
 // Never throws: a Sheets outage must not stop the room from being handed back to
 // its host. The row is logged in full so it can be replayed by hand if needed.
 const appendSessionRow = async ({ session, summary }) => {
     const row = buildSessionRow({ session, summary });
+    const write = writeQueue.then(() => writeRow(row));
+    writeQueue = write.catch(() => {});
     try {
-        const sheets = await getSheetsClient();
-        await ensureHeaderRow(sheets);
-        await sheets.spreadsheets.values.append({
-            spreadsheetId: SPREADSHEET_HOST_SESSIONS,
-            range: APPEND_RANGE,
-            valueInputOption: 'USER_ENTERED',
-            insertDataOption: 'INSERT_ROWS',
-            requestBody: { values: [row] },
-        });
+        await write;
         logger.info(`[Host Session] Wrote stats for session ${session.id} to ${HOST_SESSION_SHEET_TAB}.`);
         return true;
     } catch (error) {
