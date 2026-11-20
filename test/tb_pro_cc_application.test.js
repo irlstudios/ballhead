@@ -31,7 +31,7 @@ test('field ids match what the handler reads', () => {
 test('constants hold the TB PRO CC role, channel and eligible roles', () => {
     assert.strictEqual(constants.TB_PRO_CC_ROLE_ID, '1268421645501071380');
     assert.strictEqual(constants.TB_PRO_CC_APPLICATIONS_CHANNEL_ID, '1565059143134613614');
-    assert.deepStrictEqual(constants.TB_PRO_CC_ELIGIBLE_ROLE_IDS, ['1256318001796485250', '1256318239097622651']);
+    assert.deepStrictEqual(constants.TB_PRO_CC_ELIGIBLE_ROLE_IDS, ['1256318001796485250', '1256318239097622651', '1256318344424849549']);
 });
 
 test('command name fits Discord 32-char limit', () => {

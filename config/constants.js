@@ -63,10 +63,10 @@ const CBS_APPLICATIONS_CHANNEL_ID = '1528909653239533680';
 // EMH (event host) applications; reviewed in a private channel. Accept grants HOST_ROLE_ID.
 const EMH_APPLICATIONS_CHANNEL_ID = '1537646525235073035';
 
-// TB PRO CC applications; only Sponsored CC and Top Active CC may apply. Accept grants TB_PRO_CC_ROLE_ID.
+// TB PRO CC applications; only Sponsored CC, Top Active CC and Sponsored Alumni may apply. Accept grants TB_PRO_CC_ROLE_ID.
 const TB_PRO_CC_ROLE_ID = '1268421645501071380';
 const TB_PRO_CC_APPLICATIONS_CHANNEL_ID = '1565059143134613614';
-const TB_PRO_CC_ELIGIBLE_ROLE_IDS = ['1256318001796485250', '1256318239097622651'];
+const TB_PRO_CC_ELIGIBLE_ROLE_IDS = ['1256318001796485250', '1256318239097622651', '1256318344424849549'];
 
 // True Baller applications (moved from the Dyno form). Submitting grants TB Prospects;
 // staff promote Prospects to TB at their discretion, outside the bot.
