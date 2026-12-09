@@ -14,6 +14,8 @@ const {
     resolveFilesInput,
     extractGalleryPayloads,
     desiredTags,
+    isImageBuffer,
+    downloadPreviews,
 } = require('../utils/cdt_designs');
 const {
     CDT_FORUM_TAGS,
@@ -223,4 +225,61 @@ test('update and remove use autocomplete on the design option', () => {
         assert.ok(design.autocomplete, `${json.name} design option must autocomplete`);
         assert.strictEqual(typeof command.autocomplete, 'function');
     }
+});
+
+const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+const EXPIRED_TEXT = Buffer.from('This content is no longer available.');
+
+test('isImageBuffer accepts png, jpeg, gif and webp bytes and rejects text', () => {
+    assert.strictEqual(isImageBuffer(PNG_BYTES), true);
+    assert.strictEqual(isImageBuffer(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), true);
+    assert.strictEqual(isImageBuffer(Buffer.from('GIF89a')), true);
+    assert.strictEqual(isImageBuffer(Buffer.from('RIFF\0\0\0\0WEBPVP8 ')), true);
+    assert.strictEqual(isImageBuffer(EXPIRED_TEXT), false);
+    assert.strictEqual(isImageBuffer(Buffer.alloc(0)), false);
+});
+
+const fakeResponse = (bytes, status) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    arrayBuffer: async () => bytes,
+});
+
+const withFetch = async (handler, fn) => {
+    const original = global.fetch;
+    global.fetch = handler;
+    try {
+        await fn();
+    } finally {
+        global.fetch = original;
+    }
+};
+
+test('downloadPreviews returns image bytes ready to upload', async () => {
+    await withFetch(async () => fakeResponse(PNG_BYTES, 200), async () => {
+        const result = await downloadPreviews([{ attachment: 'https://cdn.discordapp.com/a.png', name: 'preview-1.png' }]);
+        assert.deepStrictEqual(result, [{ attachment: PNG_BYTES, name: 'preview-1.png' }]);
+    });
+});
+
+test('downloadPreviews rejects an expired link that serves error text', async () => {
+    await withFetch(async () => fakeResponse(EXPIRED_TEXT, 200), async () => {
+        await assert.rejects(
+            downloadPreviews([{ attachment: 'https://cdn.discordapp.com/a.png', name: 'preview-1.png' }]),
+            /preview-1\.png is not an image/
+        );
+    });
+    await withFetch(async () => fakeResponse(PNG_BYTES, 404), async () => {
+        await assert.rejects(
+            downloadPreviews([{ attachment: 'https://cdn.discordapp.com/a.png', name: 'preview-1.png' }]),
+            /HTTP 404/
+        );
+    });
+});
+
+test('update can replace previews from a message link', () => {
+    const json = updateCommand.data.toJSON();
+    const previews = json.options.find((o) => o.name === 'previews');
+    assert.ok(previews, 'update needs a previews option to repair broken posts');
+    assert.ok(!previews.required);
 });

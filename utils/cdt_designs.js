@@ -113,6 +113,30 @@ const toPreviewPayloads = (message, excludeIds = new Set()) =>
         .slice(0, MAX_PREVIEWS)
         .map((a, i) => ({ attachment: a.url, name: `preview-${i + 1}.${fileExtension(a.name)}` }));
 
+// Magic bytes of the formats a media gallery renders. WebP is RIFF....WEBP.
+const IMAGE_SIGNATURES = [
+    [0x89, 0x50, 0x4e, 0x47],
+    [0xff, 0xd8, 0xff],
+    [0x47, 0x49, 0x46, 0x38],
+];
+
+const isImageBuffer = (data) =>
+    IMAGE_SIGNATURES.some((signature) => signature.every((byte, i) => data[i] === byte)) ||
+    (data.subarray(0, 4).toString('latin1') === 'RIFF' && data.subarray(8, 12).toString('latin1') === 'WEBP');
+
+// Downloads preview payloads to buffers and rejects anything that is not an
+// image. Handing discord.js a URL uploads whatever the URL returns, and an
+// expired Discord link returns the text "This content is no longer
+// available.", which then shows as a blank preview.
+const downloadPreviews = (payloads) => Promise.all(payloads.map(async ({ attachment, name }) => {
+    const response = await fetch(attachment);
+    const data = Buffer.from(await response.arrayBuffer());
+    if (!response.ok || !isImageBuffer(data)) {
+        throw new Error(`Preview ${name} is not an image (HTTP ${response.status}). The image link may have expired; repost the image and use a fresh link.`);
+    }
+    return { attachment: data, name };
+}));
+
 // Direct Discord attachment link (right click an attachment, copy link).
 // Normalized to cdn.discordapp.com with only the signature params kept, since
 // media.discordapp.net serves converted images (webp, resized) and the design
@@ -331,6 +355,8 @@ module.exports = {
     isImageAttachment,
     toFilePayloads,
     toPreviewPayloads,
+    isImageBuffer,
+    downloadPreviews,
     parseAttachmentUrl,
     resolveFilesInput,
     extractGalleryPayloads,
