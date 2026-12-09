@@ -10,6 +10,7 @@ const {
     rejectNonLead,
     fetchLinkedMessage,
     toPreviewPayloads,
+    downloadPreviews,
     resolveFilesInput,
     buildDesignPostPayload,
     fetchDesignsForum,
@@ -99,6 +100,8 @@ module.exports = {
                 });
                 return;
             }
+            // Throws before anything is written if a preview is not an image.
+            const previewFiles = await downloadPreviews(previews);
 
             const forum = await fetchDesignsForum(interaction.client);
             if (!forum) {
@@ -149,7 +152,7 @@ module.exports = {
                             creditName,
                             previewNames: previews.map((p) => p.name),
                         }),
-                        files: previews,
+                        files: previewFiles,
                     },
                 });
                 await updateCdtDesign(designId, { forumThreadId: thread.id });
