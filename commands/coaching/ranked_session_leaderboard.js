@@ -1,5 +1,5 @@
 const { SlashCommandBuilder } = require('@discordjs/builders');
-const { createCanvas, registerFont, loadImage } = require('canvas');
+const { createCanvas, registerFont } = require('canvas');
 const { AttachmentBuilder, MessageFlags, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, TextDisplayBuilder } = require('discord.js');
 const { getSheetsClient } = require('../../utils/sheets_cache');
 const logger = require('../../utils/logger');
@@ -26,7 +26,6 @@ function buildTextBlock({ title, subtitle, lines } = {}) {
 }
 
 const sheetId = SPREADSHEET_RANKED_SESSIONS;
-const BACKGROUND_IMAGE_URL = 'https://cdn.ballhead.app/web_assets/IMG_0421.png';
 const ERROR_LOG_CHANNEL_ID = BOT_BUGS_CHANNEL_ID;
 const ERROR_LOG_GUILD_ID = GYM_CLASS_GUILD_ID;
 
@@ -163,26 +162,16 @@ module.exports = {
 
             const top10 = sortedData.slice(0, 10);
 
-            let backgroundImage;
-            try {
-                backgroundImage = await loadImage(BACKGROUND_IMAGE_URL);
-            } catch (imgError) {
-                logger.error('Error loading background image:', imgError);
-            }
-
             const canvas = createCanvas(1000, 1400);
             const ctx = canvas.getContext('2d');
 
             // === BACKGROUND ===
-            if (backgroundImage) {
-                ctx.drawImage(backgroundImage, 0, 0, canvas.width, canvas.height);
-            } else {
-                const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-                gradient.addColorStop(0, '#00B4B4');
-                gradient.addColorStop(1, '#008080');
-                ctx.fillStyle = gradient;
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-            }
+            // The old CDN art (IMG_0421.png) is gone with cdn.ballhead.app; the gradient is the background now.
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#00B4B4');
+            gradient.addColorStop(1, '#008080');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             // === HEADER SECTION ===
             // Dark header bar

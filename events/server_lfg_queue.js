@@ -1,8 +1,7 @@
 const { ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ContainerBuilder, TextDisplayBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, Events, Collection, ThreadAutoArchiveDuration, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
 const { executeQuery, loadAllLfgParticipants } = require('../db');
 const logger = require('../utils/logger');
-const { createCanvas, loadImage } = require('canvas');
-const { request } = require('undici');
+const { generateQueueImage } = require('../handlers/lfg');
 
 const FORUM_CHANNEL_ID = '1409691288307105822';
 
@@ -77,78 +76,6 @@ async function ensureV2StarterMessage(starter, options) {
         delete editOptions.flags;
     }
     return starter.edit(editOptions);
-}
-
-async function fetchBuffer(url) {
-    const res = await request(url);
-    const ab = await res.body.arrayBuffer();
-    return Buffer.from(ab);
-}
-
-async function generateQueueImage(client, queue, members) {
-    let canvas;
-    let ctx;
-    let imgW;
-    let imgH;
-    try {
-        const bgBuf = await fetchBuffer('https://cdn.ballhead.app/web_assets/FORCDN.jpg');
-        const bg = await loadImage(bgBuf);
-        imgW = bg.width;
-        imgH = bg.height;
-        canvas = createCanvas(imgW, imgH);
-        ctx = canvas.getContext('2d');
-        ctx.drawImage(bg, 0, 0, imgW, imgH);
-    } catch (err) {
-        logger.warn('[LFG] CDN background image unavailable, using fallback:', err.message);
-        imgW = 800;
-        imgH = 400;
-        canvas = createCanvas(imgW, imgH);
-        ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#1a1a2e';
-        ctx.fillRect(0, 0, imgW, imgH);
-    }
-    const txt = `${members.size}/${queue.size}`;
-    const fs = Math.floor(imgH * 0.12);
-    ctx.font = `bold ${fs}px Sans-Serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.lineWidth = Math.max(6, Math.floor(imgH * 0.01));
-    const tx = Math.floor(imgW / 2);
-    const ty = Math.floor(imgH * 0.8);
-    const textWidth = ctx.measureText(txt).width;
-    const headR = Math.floor(fs * 0.22);
-    const iconGap = Math.floor(fs * 0.35);
-    const headCx = Math.floor(tx - textWidth / 2 - iconGap - 20);
-    const headCy = Math.floor(ty - headR);
-    ctx.beginPath();
-    ctx.arc(headCx, headCy, headR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    const bodyW = Math.floor(headR * 2.6);
-    const bodyH = Math.floor(headR * 2.2);
-    const bodyX = Math.floor(headCx - bodyW / 2);
-    const bodyY = Math.floor(headCy + headR * 0.9);
-    const rr = Math.floor(headR * 0.6);
-    ctx.beginPath();
-    ctx.moveTo(bodyX + rr, bodyY);
-    ctx.lineTo(bodyX + bodyW - rr, bodyY);
-    ctx.arc(bodyX + bodyW - rr, bodyY + rr, rr, -Math.PI / 2, 0);
-    ctx.lineTo(bodyX + bodyW, bodyY + bodyH - rr);
-    ctx.arc(bodyX + bodyW - rr, bodyY + bodyH - rr, rr, 0, Math.PI / 2);
-    ctx.lineTo(bodyX + rr, bodyY + bodyH);
-    ctx.arc(bodyX + rr, bodyY + bodyH - rr, rr, Math.PI / 2, Math.PI);
-    ctx.lineTo(bodyX, bodyY + rr);
-    ctx.arc(bodyX + rr, bodyY + rr, rr, Math.PI, Math.PI * 1.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeText(txt, tx, ty);
-    ctx.fillText(txt, tx, ty);
-    const buffer = canvas.toBuffer('image/png');
-    const name = `${queue.key}.png`;
-    return { attachment: buffer, name };
 }
 
 async function persistQueueThread(threadId, q, members) {
@@ -258,7 +185,7 @@ async function ensureQueueThreads(client) {
         if (!thread) thread = await findThreadByName(forum, q.name);
         if (thread && thread.archived) await thread.setArchived(false, 'Reopening queue thread');
         if (!thread) {
-            const img = await generateQueueImage(client, q, ensureQueueState(q.key));
+            const img = await generateQueueImage(q, ensureQueueState(q.key));
             const created = await forum.threads.create({
                 name: q.name,
                 autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
@@ -270,7 +197,7 @@ async function ensureQueueThreads(client) {
         } else {
             const starter = await thread.fetchStarterMessage().catch(() => null);
             if (starter) {
-                const img = await generateQueueImage(client, q, ensureQueueState(q.key));
+                const img = await generateQueueImage(q, ensureQueueState(q.key));
                 await ensureV2StarterMessage(starter, {
                     files: [img],
                     flags: MessageFlags.IsComponentsV2,
@@ -302,7 +229,7 @@ module.exports = {
                 if (thread.archived) await thread.setArchived(false, 'Queue thread auto-reopen');
                 const starter = await thread.fetchStarterMessage().catch(() => null);
                 if (starter) {
-                    const img = await generateQueueImage(thread.client, q, members);
+                    const img = await generateQueueImage(q, members);
                     await ensureV2StarterMessage(starter, {
                         files: [img],
                         flags: MessageFlags.IsComponentsV2,
@@ -327,7 +254,7 @@ module.exports = {
                 const members = ensureQueueState(q.key);
                 const starter = await newThread.fetchStarterMessage().catch(() => null);
                 if (starter) {
-                    const img = await generateQueueImage(newThread.client, q, members);
+                    const img = await generateQueueImage(q, members);
                     await ensureV2StarterMessage(starter, {
                         files: [img],
                         flags: MessageFlags.IsComponentsV2,
