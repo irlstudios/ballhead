@@ -90,6 +90,9 @@ module.exports = {
     registrationGate,
 
     async execute(interaction) {
+        // Squad creation is turned off (2026-12-11). Delete this return to reopen it.
+        return interaction.reply(notice('Squad Registration Closed', 'New squads cannot be registered right now.'));
+        /* eslint-disable no-unreachable */
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         const hasRequiredRole = interaction.member.roles.cache.has(LEVEL_5_ROLE_ID);
