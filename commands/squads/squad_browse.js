@@ -83,7 +83,7 @@ module.exports = {
                 const container = new ContainerBuilder();
                 container.addTextDisplayComponents(
                     new TextDisplayBuilder().setContent('## Squad Browser'),
-                    new TextDisplayBuilder().setContent('No squads registered yet. Start one with `/squad register`.')
+                    new TextDisplayBuilder().setContent('No squads registered yet.')
                 );
                 return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [container] });
             }

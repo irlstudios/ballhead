@@ -12,7 +12,6 @@ const GUIDE_TOPICS = Object.freeze({
         lines: Object.freeze([
             'Team up with a persistent crew: squads have a name, a roster, and their own practices.',
             '- **/squad browse** - look through existing squads and request to join',
-            '- **/squad register** - create your own squad',
             '- **/squad invite**, **/squad roster**, **/squad profile** - manage and show off your squad',
             '- **/squad find-members** or **/squad join-random** - when you need people fast',
             'Start with **/squad browse**.',
