@@ -1,8 +1,8 @@
 'use strict';
 
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder } = require('discord.js');
+const path = require('node:path');
 const { createCanvas, loadImage } = require('canvas');
-const { request } = require('undici');
 const logger = require('../utils/logger');
 const { buildTextBlock, noticePayload } = require('../utils/ui');
 const {
@@ -85,23 +85,19 @@ const lfgBuildContainer = (queue, members, imageName) => {
     return container;
 };
 
-const fetchBuffer = async (url) => {
-    const res = await request(url);
-    const ab = await res.body.arrayBuffer();
-    return Buffer.from(ab);
-};
+// Bundled with the bot; cdn.ballhead.app, which used to serve it, is gone.
+const LFG_BACKGROUND_PATH = path.join(__dirname, '..', 'resources', 'lfg_background.jpg');
 
 const generateQueueImage = async (queue, members) => {
     let canvas;
     let ctx;
     try {
-        const bgBuf = await fetchBuffer('https://cdn.ballhead.app/web_assets/FORCDN.jpg');
-        const bg = await loadImage(bgBuf);
+        const bg = await loadImage(LFG_BACKGROUND_PATH);
         canvas = createCanvas(bg.width, bg.height);
         ctx = canvas.getContext('2d');
         ctx.drawImage(bg, 0, 0, bg.width, bg.height);
     } catch (err) {
-        logger.warn('[LFG] CDN background image unavailable, using fallback:', err.message);
+        logger.warn('[LFG] Background image unavailable, using fallback:', err.message);
         canvas = createCanvas(800, 400);
         ctx = canvas.getContext('2d');
         ctx.fillStyle = '#1a1a2e';
