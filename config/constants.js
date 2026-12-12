@@ -130,6 +130,9 @@ const SPREADSHEET_RANKED_SESSIONS = '1XQ3kY7v8IaQzjk7jmUvoaOV2OZB6gFL0DcNlRNLQ8-
 const SPREADSHEET_LFO = '14J4LOdWDa2mzS6HzVBzAJgfnfi8_va1qOWVsxnwB-UM';
 const SPREADSHEET_HOST_SESSIONS = '1BEypzniqiUb-fB7dfmV9AyODisSL3ZNIgPOCMBa6CQk';
 const SPREADSHEET_LEAGUES = '1dlWAdJzfO5V46SFW2YgaZQIZSuudZAnGOTffz9ZUVxM';
+// Pointer sheet owned by Roy: A1 holds the id of this week's copy of the
+// GC Mobile - CC sheet. See utils/cc_sheet_source.js.
+const CC_SHEET_POINTER_ID = process.env.CC_SHEET_POINTER_ID || '';
 const HOST_SESSION_SHEET_TAB = 'Session Stats';
 // EMH self-scheduling. Leads may cancel or move any host's slot; BOT_OWNER_ID
 // is added at check time. The bot draws the calendar into EMH_SCHEDULE_TAB.
@@ -329,6 +332,7 @@ module.exports = {
     SPREADSHEET_SQUADS,
     SPREADSHEET_OFFICIALS,
     SPREADSHEET_CONTENT_CREATORS,
+    CC_SHEET_POINTER_ID,
     SPREADSHEET_RANKED_SESSIONS,
     SPREADSHEET_LFO,
     SPREADSHEET_HOST_SESSIONS,
