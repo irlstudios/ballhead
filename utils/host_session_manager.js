@@ -175,6 +175,12 @@ const postNudge = async (client, session) => {
             }),
             allowedMentions: { users: [session.hostId] },
         });
+        // The host may have left while the send was in flight. Re-indexing here
+        // would resurrect the ended session and the loop would advertise it forever.
+        if (finishing.has(session.id)) {
+            await general.messages.delete(sent.id).catch(() => {});
+            return;
+        }
         const updated = { ...session, nudgeMessageId: sent.id };
         indexSession(updated);
         await store.setNudgeMessageId(session.id, sent.id);
@@ -184,7 +190,7 @@ const postNudge = async (client, session) => {
 };
 
 const startNudgeLoop = (client, session) => {
-    if (nudgeTimers.has(session.id)) return;
+    if (nudgeTimers.has(session.id) || finishing.has(session.id)) return;
     const intervalMs = Math.max(1, HOST_SESSION_NUDGE_MINUTES) * 60 * 1000;
     const timer = setInterval(() => {
         const current = sessionsByChannel.get(session.channelId);
