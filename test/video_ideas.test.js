@@ -113,3 +113,19 @@ test('nextIdea round-robins per sport and players', () => {
     assert.deepStrictEqual([a.entry.id, b.entry.id, c.entry.id], ['BOXING-02', 'BOXING-01', 'BOXING-02']);
     assert.deepStrictEqual(counters, {}, 'input counters are not mutated');
 });
+
+test('/cc video-idea is limited to Roy and Dom', async () => {
+    const command = require('../commands/content_creator/cc_video_idea');
+    const { VIDEO_IDEAS_ALLOWED_IDS } = require('../config/constants');
+    assert.ok(VIDEO_IDEAS_ALLOWED_IDS.includes('470925973794062336'), 'Dom is allowed');
+
+    const replies = [];
+    const interaction = {
+        user: { id: '111' },
+        reply: async (payload) => replies.push(payload),
+        deferReply: async () => assert.fail('must not reach the idea lookup'),
+    };
+    await command.execute(interaction);
+    assert.strictEqual(replies.length, 1);
+    assert.match(replies[0].content, /limited/);
+});

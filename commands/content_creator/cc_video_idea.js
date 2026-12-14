@@ -2,6 +2,7 @@
 
 const { SlashCommandBuilder, MessageFlags, ContainerBuilder, TextDisplayBuilder } = require('discord.js');
 const { getVideoIdea } = require('../../utils/video_ideas');
+const { VIDEO_IDEAS_ALLOWED_IDS } = require('../../config/constants');
 const logger = require('../../utils/logger');
 
 const SPORTS = Object.freeze(['basketball', 'boxing', 'football', 'baseball', 'soccer', 'paintball', 'frisbee']);
@@ -32,6 +33,9 @@ module.exports = {
                 .addChoices({ name: 'Solo', value: 'solo' }, { name: 'With friends', value: 'group' })
         ),
     async execute(interaction) {
+        if (!VIDEO_IDEAS_ALLOWED_IDS.includes(interaction.user.id)) {
+            return interaction.reply({ content: 'This command is limited to the CC program leads for now.', flags: MessageFlags.Ephemeral });
+        }
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
             const idea = await getVideoIdea({
