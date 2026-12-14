@@ -1,0 +1,103 @@
+'use strict';
+
+// Recent winning #gymclassvr posts from the weekly copy of the GC Mobile - CC
+// sheet, used to ground fresh video ideas. Only text metadata is used: Claude
+// never sees creator names, handles or links.
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WINDOW_DAYS = 14;
+const MIN_QUALITY = 3;
+const SHORTLIST_SIZE = 25;
+const MIN_SPORT_MATCHES = 5;
+
+const TABS = Object.freeze({
+    TikTokPosts: 'tiktok',
+    YouTubePosts: 'youtube',
+    InstagramPosts: 'instagram',
+});
+
+const SPORT_KEYWORDS = Object.freeze({
+    basketball: Object.freeze(['basketball', 'vrbasketball', 'hoop', 'hoops', 'dunk', 'nba', '3pt', 'buzzer']),
+    boxing: Object.freeze(['boxing', 'vrboxing', 'ko', 'knockout', 'punch']),
+    football: Object.freeze(['football', 'vrfootball', 'nfl', 'touchdown']),
+    baseball: Object.freeze(['baseball', 'vrbaseball', 'homerun', 'mlb']),
+    soccer: Object.freeze(['soccer', 'vrsoccer', 'fifa']),
+    paintball: Object.freeze(['paintball', 'vrpaintball']),
+    frisbee: Object.freeze(['frisbee', 'disc']),
+});
+
+const toNumber = (value) => Number(String(value || '').replace(/,/g, '')) || 0;
+
+// Columns are found by header name so a reordered sheet still reads right and
+// a renamed column fails loudly instead of feeding the wrong numbers.
+function parsePostRows(tab, rows) {
+    const platform = TABS[tab];
+    if (!platform) throw new Error(`Unknown post tab: ${tab}`);
+    const [header = [], ...data] = rows || [];
+    const index = (name, required = true) => {
+        const i = header.indexOf(name);
+        if (i === -1 && required) throw new Error(`${tab}: missing column ${name}`);
+        return i;
+    };
+    const cols = {
+        date: index(`${platform}PostDate`),
+        caption: index(`${platform}PostCaption`),
+        duration: index(`${platform}PostDuration`, platform !== 'instagram'),
+        views: index(`${platform}VideoViews`),
+        quality: index('modelQualityScore'),
+        url: index(`${platform}PostUrl`),
+        author: index('gameUsername'),
+    };
+    return data
+        .map((row) => ({
+            platform,
+            date: new Date(row[cols.date] || ''),
+            caption: String(row[cols.caption] || ''),
+            durationSec: cols.duration === -1 ? null : toNumber(row[cols.duration]) || null,
+            views: toNumber(row[cols.views]),
+            quality: toNumber(row[cols.quality]),
+            url: String(row[cols.url] || ''),
+            author: String(row[cols.author] || ''),
+        }))
+        .filter((p) => !Number.isNaN(p.date.getTime()));
+}
+
+const cleanCaption = (text) => String(text || '')
+    .replace(/@\S+/g, ' ')
+    .replace(/\bcode\s+\S+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+// "Recent" is measured from the newest post in the copy, not from today: the
+// copy lags the live sheet by up to a week.
+function recentPool(posts) {
+    const newest = Math.max(...posts.map((p) => p.date.getTime()));
+    const cutoff = newest - WINDOW_DAYS * DAY_MS;
+    return posts
+        .filter((p) => p.date.getTime() >= cutoff && p.quality >= MIN_QUALITY)
+        .sort((a, b) => b.views - a.views);
+}
+
+const words = (text) => new Set(String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+
+const matchesSport = (post, sport) => {
+    const captionWords = words(post.caption);
+    return SPORT_KEYWORDS[sport].some((k) => captionWords.has(k));
+};
+
+function pickWinners(pool, sport) {
+    if (!sport || !SPORT_KEYWORDS[sport]) {
+        return pool.slice(0, SHORTLIST_SIZE).map((p) => ({ ...p, matchesSport: true }));
+    }
+    const matched = pool.filter((p) => matchesSport(p, sport));
+    if (matched.length >= MIN_SPORT_MATCHES) {
+        return matched.slice(0, SHORTLIST_SIZE).map((p) => ({ ...p, matchesSport: true }));
+    }
+    const rest = pool.filter((p) => !matched.includes(p)).slice(0, SHORTLIST_SIZE - matched.length);
+    return [
+        ...matched.map((p) => ({ ...p, matchesSport: true })),
+        ...rest.map((p) => ({ ...p, matchesSport: false })),
+    ];
+}
+
+module.exports = { SPORT_KEYWORDS, parsePostRows, cleanCaption, recentPool, pickWinners };
