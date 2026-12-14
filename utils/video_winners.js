@@ -4,7 +4,15 @@
 // sheet, used to ground fresh video ideas. Only text metadata is used: Claude
 // never sees creator names, handles or links.
 
+const { getCurrentCcSheet } = require('./cc_sheet_source');
+const { getSheetsClient, getCachedValues } = require('./sheets_cache');
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+const POOL_TTL_MS = 6 * 60 * 60 * 1000;
+const OEMBED_TIMEOUT_MS = 5000;
+const MAX_TITLE_LOOKUPS = 60;
+// A:I holds every column the parser needs on all three tabs.
+const TAB_RANGE = 'A:I';
 const WINDOW_DAYS = 14;
 const MIN_QUALITY = 3;
 const SHORTLIST_SIZE = 25;
@@ -100,4 +108,61 @@ function pickWinners(pool, sport) {
     ];
 }
 
-module.exports = { SPORT_KEYWORDS, parsePostRows, cleanCaption, recentPool, pickWinners };
+// YouTube rows rarely carry a caption, and YouTube holds the biggest winners,
+// so their titles come from oEmbed (public, no key). Never throws.
+async function fetchYoutubeTitle(url, fetchImpl = fetch) {
+    try {
+        const res = await fetchImpl(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
+            { signal: AbortSignal.timeout(OEMBED_TIMEOUT_MS) }
+        );
+        if (!res.ok) return '';
+        const body = await res.json();
+        return typeof body.title === 'string' ? body.title : '';
+    } catch {
+        return '';
+    }
+}
+
+// Titles never change, so found ones are kept for the life of the process.
+let titleCache = new Map();
+
+async function fillYoutubeTitles(pool, fetchTitle = fetchYoutubeTitle) {
+    const missing = pool
+        .filter((p) => p.platform === 'youtube' && !p.caption.trim())
+        .slice(0, MAX_TITLE_LOOKUPS)
+        .map((p) => p.url)
+        .filter((url) => !titleCache.has(url));
+    const fetched = await Promise.all(missing.map(async (url) => [url, await fetchTitle(url)]));
+    titleCache = new Map([...titleCache, ...fetched.filter(([, title]) => title)]);
+    return pool.map((p) => (p.platform === 'youtube' && !p.caption.trim() && titleCache.has(p.url)
+        ? { ...p, caption: titleCache.get(p.url) }
+        : p));
+}
+
+let poolCache = { pool: null, loadedAt: 0 };
+
+// Errors propagate: the caller falls back to Dom's library.
+async function loadWinnerPool() {
+    if (poolCache.pool && Date.now() - poolCache.loadedAt < POOL_TTL_MS) return poolCache.pool;
+    const { spreadsheetId } = await getCurrentCcSheet();
+    const sheets = await getSheetsClient();
+    const ranges = Object.keys(TABS).map((tab) => `${tab}!${TAB_RANGE}`);
+    const values = await getCachedValues({ sheets, spreadsheetId, ranges, ttlMs: POOL_TTL_MS });
+    const posts = Object.keys(TABS).flatMap((tab) => parsePostRows(tab, values.get(`${tab}!${TAB_RANGE}`)));
+    const filled = await fillYoutubeTitles(recentPool(posts));
+    const pool = Object.freeze(filled.map((p) => Object.freeze({ ...p, caption: cleanCaption(p.caption) })));
+    poolCache = { pool, loadedAt: Date.now() };
+    return pool;
+}
+
+module.exports = {
+    SPORT_KEYWORDS,
+    parsePostRows,
+    cleanCaption,
+    recentPool,
+    pickWinners,
+    fetchYoutubeTitle,
+    fillYoutubeTitles,
+    loadWinnerPool,
+};

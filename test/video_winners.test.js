@@ -98,3 +98,40 @@ test('pickWinners matches whole words', () => {
     assert.deepStrictEqual(pickWinners(pool, 'boxing').filter((w) => w.matchesSport).map((w) => w.url), ['box']);
     assert.deepStrictEqual(pickWinners(pool, 'football').filter((w) => w.matchesSport).map((w) => w.url), []);
 });
+
+const { fetchYoutubeTitle, fillYoutubeTitles } = require('../utils/video_winners');
+
+test('fetchYoutubeTitle returns the title', async () => {
+    let requested = '';
+    const fakeFetch = async (url) => {
+        requested = url;
+        return { ok: true, json: async () => ({ title: 'Prime LeBron' }) };
+    };
+    assert.strictEqual(await fetchYoutubeTitle('https://www.youtube.com/watch?v=abc', fakeFetch), 'Prime LeBron');
+    assert.ok(requested.startsWith('https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc'));
+});
+
+test('fetchYoutubeTitle returns empty string on failure', async () => {
+    assert.strictEqual(await fetchYoutubeTitle('https://y/1', async () => { throw new Error('down'); }), '');
+    assert.strictEqual(await fetchYoutubeTitle('https://y/2', async () => ({ ok: false })), '');
+});
+
+test('fillYoutubeTitles fills only caption-less YouTube posts and caches', async () => {
+    const pool = Object.freeze([
+        post({ platform: 'youtube', url: 'https://y/fill', caption: '' }),
+        post({ platform: 'youtube', url: 'https://y/has', caption: 'already here' }),
+        post({ platform: 'tiktok', url: 'https://t/skip', caption: '' }),
+    ]);
+    let calls = 0;
+    const fetchTitle = async (url) => {
+        calls += 1;
+        return `title for ${url}`;
+    };
+    const filled = await fillYoutubeTitles(pool, fetchTitle);
+    assert.deepStrictEqual(filled.map((p) => p.caption), ['title for https://y/fill', 'already here', '']);
+    assert.strictEqual(calls, 1);
+    assert.strictEqual(pool[0].caption, '', 'input is not mutated');
+
+    await fillYoutubeTitles(pool, fetchTitle);
+    assert.strictEqual(calls, 1, 'second call is served from the cache');
+});
