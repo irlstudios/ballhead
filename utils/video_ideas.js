@@ -25,7 +25,18 @@ const parseEntry = (block) => {
         priority: (field(block, 'PRIORITY').match(/HIGH|MEDIUM|LOW/) || ['LOW'])[0],
         solo: /^YES\b/.test(field(block, 'SOLO')),
         body: rest.join('\n'),
+        // The entry as written in the doc, minus any section heading after it:
+        // used as a format example when asking Claude for a fresh entry.
+        raw: `### **ENTRY: ${block.split(/\n#{1,2} /)[0].trimEnd()}`,
     });
+};
+
+// The doc's preamble (how it is built, hard rules, numbers): everything before
+// the first sport section, which is the second top-level "# " heading.
+const splitDocHeader = (markdown) => {
+    const lines = markdown.split('\n');
+    const sections = lines.map((line, i) => (line.startsWith('# ') ? i : -1)).filter((i) => i !== -1);
+    return (sections.length > 1 ? lines.slice(0, sections[1]) : lines).join('\n').trim();
 };
 
 const parseIdeas = (markdown) => markdown
@@ -127,4 +138,4 @@ const getVideoIdea = async (request) => {
     return result.entry ? { text: renderEntry(result.entry), note: result.note } : null;
 };
 
-module.exports = { parseIdeas, pickPool, renderEntry, nextIdea, getVideoIdea };
+module.exports = { parseIdeas, splitDocHeader, pickPool, renderEntry, nextIdea, getVideoIdea };
