@@ -100,7 +100,7 @@ const nextIdea = (entries, request, counters) => {
 
 const exportUrl = () => `https://docs.google.com/document/d/${VIDEO_IDEAS_DOC_ID}/export?format=md`;
 
-let cache = { entries: [], fetchedAt: 0 };
+let cache = { entries: [], header: '', fetchedAt: 0 };
 let refreshing = null;
 let counters = {};
 
@@ -111,9 +111,10 @@ const refresh = async () => {
     try {
         const res = await fetch(exportUrl(), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const entries = parseIdeas(await res.text());
+        const markdown = await res.text();
+        const entries = parseIdeas(markdown);
         if (!entries.length) throw new Error('doc parsed to 0 entries');
-        cache = { entries, fetchedAt: Date.now() };
+        cache = { entries, header: splitDocHeader(markdown), fetchedAt: Date.now() };
     } catch (error) {
         logger.error('[video-ideas] doc refresh failed, serving cached copy:', error.message);
         if (cache.entries.length) cache = { ...cache, fetchedAt: Date.now() };
@@ -128,14 +129,14 @@ const loadIdeas = async () => {
     const stale = Date.now() - cache.fetchedAt >= CACHE_MS;
     if (stale && !refreshing) refreshing = refresh();
     if (!cache.entries.length) await refreshing;
-    return cache.entries;
+    return { entries: cache.entries, header: cache.header };
 };
 
-const getVideoIdea = async (request) => {
-    const entries = await loadIdeas();
+const getLibraryIdea = async (request) => {
+    const { entries } = await loadIdeas();
     const result = nextIdea(entries, request, counters);
     counters = result.counters;
     return result.entry ? { text: renderEntry(result.entry), note: result.note } : null;
 };
 
-module.exports = { parseIdeas, splitDocHeader, pickPool, renderEntry, nextIdea, getVideoIdea };
+module.exports = { parseIdeas, splitDocHeader, pickPool, renderEntry, nextIdea, loadIdeas, getLibraryIdea };

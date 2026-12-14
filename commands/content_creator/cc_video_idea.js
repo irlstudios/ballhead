@@ -1,7 +1,7 @@
 'use strict';
 
 const { SlashCommandBuilder, MessageFlags, ContainerBuilder, TextDisplayBuilder } = require('discord.js');
-const { getVideoIdea } = require('../../utils/video_ideas');
+const { getVideoIdea } = require('../../utils/video_idea_service');
 const { VIDEO_IDEAS_ALLOWED_IDS } = require('../../config/constants');
 const logger = require('../../utils/logger');
 
@@ -42,7 +42,7 @@ module.exports = {
                 sport: interaction.options.getString('sport'),
                 solo: interaction.options.getString('players') === 'solo',
             });
-            const container = idea ? textContainer(idea.note, idea.text.slice(0, MAX_TEXT)) : textContainer(UNAVAILABLE);
+            const container = idea ? textContainer(`-# ${idea.label}`, idea.note, idea.text.slice(0, MAX_TEXT)) : textContainer(UNAVAILABLE);
             await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [container] });
         } catch (error) {
             logger.error('[cc-video-idea] failed:', error.message);
