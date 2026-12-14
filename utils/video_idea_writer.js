@@ -24,7 +24,8 @@ const REQUIRED_SECTIONS = Object.freeze([
 ]);
 // Hard rules 1 and 8: no hostile framing of the other player, and never
 // pitch the game as broken.
-const BANNED_WORDS = /\b(rage|ragebait|toxic|salty|glitch|glitched|exploit|bug|buggy)\b/i;
+const BANNED_WORDS = Object.freeze(['rage', 'ragebait', 'toxic', 'salty', 'glitch', 'glitched', 'exploit', 'bug', 'buggy']);
+const BANNED_PATTERN = new RegExp(`\\b(${BANNED_WORDS.join('|')})\\b`, 'i');
 
 const INSTRUCTIONS = [
     'You write new entries for the Gym Class VR Video Idea Library below.',
@@ -58,6 +59,7 @@ function buildPrompt({ header, examples, winners, sport, solo, avoidNames }) {
         `- Start with "### **ENTRY: ${id} - <NAME IN CAPS>**" and keep every line and section the examples use, in the same order, ending with the RULES: line.`,
         '- Ground it in what is winning right now (list below): build from what several of those posts have in common (format, length, hook, sport). Never adapt one specific post and never copy a caption or title.',
         '- It must be a new idea, not a rewrite of an example.',
+        `- Outside the RULES: line, never use these words anywhere in the entry, not even to say what to avoid: ${BANNED_WORDS.join(', ')}.`,
         ...avoid,
         solo
             ? '- Solo: it is shot entirely alone, with no second player anywhere, and its SOLO line is "SOLO: YES".'
@@ -107,7 +109,7 @@ function validateIdea(text, { solo, winners }) {
 
     const rendered = renderEntry(entry);
     if (!/#gymclassvr/i.test(rendered)) return fail('missing #gymclassvr');
-    const banned = rendered.match(BANNED_WORDS);
+    const banned = rendered.match(BANNED_PATTERN);
     if (banned) return fail(`banned word: ${banned[1].toLowerCase()}`);
     if (/@\w/.test(rendered)) return fail('contains an @handle');
     if (namesCreator(rendered, winners)) return fail('names a creator');
@@ -134,7 +136,8 @@ async function writeIdea({ client, prompt, solo, winners }) {
         return { ...fail(`stop_reason ${response.stop_reason}`), usage: response.usage };
     }
     const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-    return { ...validateIdea(text, { solo, winners }), usage: response.usage };
+    // text is returned for local test runs only; callers never log it.
+    return { ...validateIdea(text, { solo, winners }), usage: response.usage, text };
 }
 
 module.exports = { MODEL, buildPrompt, validateIdea, writeIdea };

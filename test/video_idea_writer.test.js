@@ -48,6 +48,8 @@ test('buildPrompt includes rules, examples and winners but no names or urls', ()
     assert.ok(prompt.user.includes('729343'));
     assert.ok(prompt.user.includes('Sport: boxing'));
     assert.ok(prompt.user.includes('THE OLD ONE'));
+    assert.match(prompt.user, /rage, ragebait, toxic, salty, glitch, glitched, exploit, bug, buggy/);
+    assert.match(prompt.user, /not even to say what to avoid/);
     for (const text of [prompt.system, prompt.user]) {
         assert.ok(!text.includes('FERD'));
         assert.ok(!text.includes('VXLVO'));
@@ -133,4 +135,12 @@ test('writeIdea fails on refusal and max_tokens', async () => {
         assert.strictEqual(result.ok, false);
         assert.match(result.reason, new RegExp(`stop_reason ${stop}`));
     }
+});
+
+test('writeIdea returns the rejected text so a test run can show it', async () => {
+    const text = FRESH.replace('he walked right into the counter', 'pure rage when it lands');
+    const client = fakeClient({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: {} });
+    const result = await writeIdea({ client, prompt: PROMPT, solo: false, winners: WINNERS });
+    assert.strictEqual(result.ok, false);
+    assert.strictEqual(result.text, text);
 });
