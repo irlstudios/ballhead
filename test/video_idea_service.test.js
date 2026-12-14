@@ -9,7 +9,9 @@ const { parseIdeas } = require('../utils/video_ideas');
 const { getVideoIdea, FRESH_LABEL, LIBRARY_LABEL } = require('../utils/video_idea_service');
 
 const FRESH = fs.readFileSync(path.join(__dirname, 'fixtures', 'video_idea_fresh.md'), 'utf8');
-const FRESH_SOLO = FRESH.replace('SOLO: NO - needs one other player.', 'SOLO: YES');
+const FRESH_SOLO = FRESH.replace('SOLO: NO - needs one other player.', 'SOLO: YES')
+    .replace('KEYS: boxing, ko, counter', 'KEYS: basketball, solo');
+const FRESH_SOLO_BOXING = FRESH.replace('SOLO: NO - needs one other player.', 'SOLO: YES');
 
 const libraryEntry = (id, keys, priority, solo) => [
     `### **ENTRY: ${id} - NAME ${id}**`, '', `KEYS: ${keys}`, '', `PRIORITY: ${priority}`, '', `SOLO: ${solo}`, '',
@@ -76,6 +78,22 @@ test('solo boxing writes a sport-free solo idea and says so', async () => {
     assert.ok(client.prompts[0].includes('Sport: any'));
     assert.ok(!client.prompts[0].includes('Sport: boxing'));
     assert.ok(client.prompts[0].includes('NAME BASKETBALL-01'), 'solo library entries are the examples');
+    assert.ok(client.prompts[0].includes('Do not write a boxing idea'));
+});
+
+test('solo boxing never serves a fresh boxing idea', async () => {
+    const idea = await getVideoIdea({ sport: 'boxing', solo: true }, deps({ getClient: () => fakeClient(FRESH_SOLO_BOXING) }));
+    assert.strictEqual(idea.label, LIBRARY_LABEL);
+});
+
+test('falls back when generation passes the deadline', async () => {
+    const started = Date.now();
+    const idea = await getVideoIdea(
+        { sport: 'boxing', solo: false },
+        deps({ loadWinnerPool: () => new Promise(() => {}), deadlineMs: 50 })
+    );
+    assert.strictEqual(idea.label, LIBRARY_LABEL);
+    assert.ok(Date.now() - started < 2000);
 });
 
 test('the avoid list carries the last generated names', async () => {

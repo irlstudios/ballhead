@@ -72,9 +72,33 @@ function parsePostRows(tab, rows) {
 
 const cleanCaption = (text) => String(text || '')
     .replace(/@\S+/g, ' ')
-    .replace(/\bcode\s+\S+/gi, ' ')
+    .replace(/\b(?:creator\s+)?code\b[\s:]*\S+/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+const MIN_NAME_LENGTH = 3;
+const alnum = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Captions often carry the poster's own name or tag (#ferdgc). Dom's rule 2 is
+// never to name a creator, so every pool author's name is removed from every
+// caption, along with any hashtag that contains one.
+function scrubAuthors(pool) {
+    const names = [...new Set(pool.map((p) => p.author.trim()))]
+        .filter((name) => alnum(name).length >= MIN_NAME_LENGTH)
+        .sort((a, b) => b.length - a.length);
+    if (!names.length) return pool;
+    const squashed = names.map(alnum);
+    const namePattern = new RegExp(`(?<![a-z0-9])(?:${names.map(escapeRegExp).join('|')})(?![a-z0-9])`, 'gi');
+    return pool.map((p) => ({
+        ...p,
+        caption: p.caption
+            .replace(/#\w+/g, (tag) => (squashed.some((n) => alnum(tag).includes(n)) ? ' ' : tag))
+            .replace(namePattern, ' ')
+            .replace(/\s+/g, ' ')
+            .trim(),
+    }));
+}
 
 // "Recent" is measured from the newest post in the copy, not from today: the
 // copy lags the live sheet by up to a week.
@@ -151,7 +175,8 @@ async function loadWinnerPool() {
     const values = await getCachedValues({ sheets, spreadsheetId, ranges, ttlMs: POOL_TTL_MS });
     const posts = Object.keys(TABS).flatMap((tab) => parsePostRows(tab, values.get(`${tab}!${TAB_RANGE}`)));
     const filled = await fillYoutubeTitles(recentPool(posts));
-    const pool = Object.freeze(filled.map((p) => Object.freeze({ ...p, caption: cleanCaption(p.caption) })));
+    const cleaned = scrubAuthors(filled.map((p) => ({ ...p, caption: cleanCaption(p.caption) })));
+    const pool = Object.freeze(cleaned.map((p) => Object.freeze(p)));
     poolCache = { pool, loadedAt: Date.now() };
     return pool;
 }
@@ -165,4 +190,5 @@ module.exports = {
     fetchYoutubeTitle,
     fillYoutubeTitles,
     loadWinnerPool,
+    scrubAuthors,
 };

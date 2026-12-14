@@ -89,6 +89,45 @@ test('validateIdea rejects broken or rule-breaking entries', () => {
     }
 });
 
+test('validateIdea rejects inflections of the banned words and promo codes', () => {
+    for (const [line, reason] of [
+        ['he was raging the whole round', /rag/],
+        ['no glitches here', /glitch/],
+        ['the ring got bugged', /bug/],
+        ['zero toxicity', /toxic/],
+        ['two exploits in one', /exploit/],
+        ['use code VON in the shop', /code/],
+    ]) {
+        const result = check(replace('he walked right into the counter', line));
+        assert.strictEqual(result.ok, false, line);
+        assert.match(result.reason, reason);
+    }
+});
+
+test('validateIdea checks each alt title for near copies', () => {
+    const titled = replace('**TITLE.** one counter. that\'s it',
+        '**TITLE.** one counter. \u00b7 alts: didnt stand a chance \u00b7 that is it');
+    const result = check(titled);
+    assert.strictEqual(result.ok, false);
+    assert.match(result.reason, /TITLE/);
+});
+
+test('validateIdea rejects the excluded sport', () => {
+    const solo = replace('SOLO: NO - needs one other player.', 'SOLO: YES');
+    const result = check(solo, { solo: true, excludeSport: 'boxing' });
+    assert.strictEqual(result.ok, false);
+    assert.match(result.reason, /boxing/);
+    const other = solo.replace('KEYS: boxing, ko, counter', 'KEYS: basketball, solo');
+    assert.strictEqual(check(other, { solo: true, excludeSport: 'boxing' }).ok, true);
+});
+
+test('buildPrompt names the excluded sport', () => {
+    const prompt = buildPrompt({
+        header: 'h', examples: [], winners: WINNERS, sport: null, solo: true, avoidNames: [], excludeSport: 'boxing',
+    });
+    assert.match(prompt.user, /Do not write a boxing idea/);
+});
+
 test('validateIdea requires SOLO: YES when solo was asked for', () => {
     const result = check(FRESH, { solo: true });
     assert.strictEqual(result.ok, false);

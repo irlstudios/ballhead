@@ -99,7 +99,24 @@ test('pickWinners matches whole words', () => {
     assert.deepStrictEqual(pickWinners(pool, 'football').filter((w) => w.matchesSport).map((w) => w.url), []);
 });
 
-const { fetchYoutubeTitle, fillYoutubeTitles } = require('../utils/video_winners');
+const { fetchYoutubeTitle, fillYoutubeTitles, scrubAuthors } = require('../utils/video_winners');
+
+test('cleanCaption strips creator code phrasing', () => {
+    assert.strictEqual(cleanCaption('Use Creator Code: "MR" #gymclassvr'), 'Use #gymclassvr');
+});
+
+test('scrubAuthors removes every pool creator name and hashtags containing one', () => {
+    const pool = [
+        post({ author: 'FERD', caption: 'Prime LeBron #ferdgc #gymclassvr FERD on top' }),
+        post({ author: 'Shadow Reaper', caption: 'shadow reaper vs ferd #gymclassvr' }),
+        post({ author: 'zz', caption: 'zz stays because short names are skipped' }),
+    ];
+    const scrubbed = scrubAuthors(pool);
+    assert.strictEqual(scrubbed[0].caption, 'Prime LeBron #gymclassvr on top');
+    assert.strictEqual(scrubbed[1].caption, 'vs #gymclassvr');
+    assert.strictEqual(scrubbed[2].caption, 'zz stays because short names are skipped');
+    assert.strictEqual(pool[0].caption, 'Prime LeBron #ferdgc #gymclassvr FERD on top', 'input is not mutated');
+});
 
 test('fetchYoutubeTitle returns the title', async () => {
     let requested = '';

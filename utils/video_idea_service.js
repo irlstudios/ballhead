@@ -15,6 +15,10 @@ const MIN_POOL_POSTS = 5;
 const EXAMPLE_COUNT = 6;
 const AVOID_COUNT = 10;
 const CLAUDE_TIMEOUT_MS = 90 * 1000;
+// Bounds the whole generation (sheet reads, title lookups, Claude and its
+// retries, including a long rate-limit wait) well inside Discord's 15-minute
+// interaction window, so the library answer still gets posted.
+const DEADLINE_MS = 4 * 60 * 1000;
 
 let client = null;
 const getClient = () => {
@@ -23,7 +27,15 @@ const getClient = () => {
     return client;
 };
 
-const defaultDeps = Object.freeze({ loadIdeas, loadWinnerPool, getClient, getLibraryIdea });
+const defaultDeps = Object.freeze({ loadIdeas, loadWinnerPool, getClient, getLibraryIdea, deadlineMs: DEADLINE_MS });
+
+const withDeadline = (promise, ms) => {
+    let timer;
+    const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`no fresh idea within ${ms}ms`)), ms);
+    });
+    return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+};
 
 // ponytail: in memory, resets on restart; persist only if repeats show up.
 let recentNames = {};
@@ -38,6 +50,8 @@ async function writeFresh(request, deps) {
     // for <sport> yet" note; with that note the fresh idea is sport-free.
     const { pool: examples, note } = pickPool(entries, request);
     const sport = note ? null : request.sport;
+    // With the note, the requested sport has no solo mode: keep it out.
+    const excludeSport = note ? request.sport : null;
     const posts = await deps.loadWinnerPool();
     if (posts.length < MIN_POOL_POSTS) throw new Error(`only ${posts.length} recent posts`);
     const winners = pickWinners(posts, sport);
@@ -48,8 +62,9 @@ async function writeFresh(request, deps) {
         sport,
         solo: request.solo,
         avoidNames: recentNames[keyOf(request)] || [],
+        excludeSport,
     });
-    const result = await writeIdea({ client: claude, prompt, solo: request.solo, winners });
+    const result = await writeIdea({ client: claude, prompt, solo: request.solo, winners, excludeSport });
     if (!result.ok) {
         const error = new Error(result.reason);
         error.usage = result.usage;
@@ -66,7 +81,7 @@ const logOutcome = (request, outcome, reason, usage = {}) => logger.info(
 
 async function getVideoIdea(request, deps = defaultDeps) {
     try {
-        const { entry, note, usage } = await writeFresh(request, deps);
+        const { entry, note, usage } = await withDeadline(writeFresh(request, deps), deps.deadlineMs ?? DEADLINE_MS);
         const key = keyOf(request);
         recentNames = { ...recentNames, [key]: [...(recentNames[key] || []), entry.name].slice(-AVOID_COUNT) };
         logOutcome(request, 'fresh', null, usage);
