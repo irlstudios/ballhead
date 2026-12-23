@@ -3,6 +3,8 @@ const { getSheetsClient } = require('../../utils/sheets_cache');
 const { getActiveSeason, getTabRows } = require('../../utils/ff_sheet');
 const logger = require('../../utils/logger');
 
+const REGISTER_URL = 'https://forms.gle/DKLWrwU9BzBMiT9X7';
+
 function buildTextBlock({ title, subtitle, lines } = {}) {
     const parts = [];
     if (title) {
@@ -28,6 +30,30 @@ function buildNoticeContainer({ title, subtitle, lines}) {
     const block = buildTextBlock({ title, subtitle, lines });
             if (block) container.addTextDisplayComponents(block);
     return container;
+}
+
+// Names a member registered in the "Discord IDs" tab (A: name, B: Discord ID), latest first.
+function registeredNames(idRows, discordId) {
+    const names = idRows
+        .filter(row => (row[1] || '').trim() === discordId)
+        .map(row => (row[0] || '').trim())
+        .filter(Boolean)
+        .reverse();
+    return [...new Set(names)];
+}
+
+// The stats bot links a row only when its name equals a registered name, so show
+// the names on file so a member can spot that they have since changed theirs.
+function buildNotLinkedText({ names, season, owner }) {
+    const shown = names.slice(0, 3).map(name => `\`${name.replace(/`/g, '').slice(0, 64)}\``).join(', ');
+    const lines = [
+        `No ${season} stats under ${owner ? `${owner}'s` : 'your'} registered in-game name: ${shown}`,
+        'Stats update once a day around midnight ET, after an official posts them and they are approved.'
+    ];
+    if (!owner) {
+        lines.push(`**Changed your in-game name?** Register again with the exact name you played under and your stats will link at the next update, as long as the season is still running: ${REGISTER_URL}`);
+    }
+    return lines.join('\n');
 }
 
 module.exports = {
@@ -88,22 +114,23 @@ module.exports = {
         const userRow = dataRows.find(row => row[discordIdIndex] === discordId);
 
         if (!userRow) {
-            // Check the "Discord IDs" tab for pending signups
             const idRows = await getTabRows(sheets, 'Discord IDs', 'A:C');
-            const idIndex = 1;
-            const pendingEntry = idRows.find(row => row[idIndex] === discordId);
-            if (pendingEntry) {
+            const names = registeredNames(idRows, discordId);
+            const isSelf = user.id === interaction.user.id;
+            if (names.length > 0) {
                 return interaction.editReply({
                     flags: MessageFlags.IsComponentsV2,
-                    components: [new TextDisplayBuilder().setContent('Your signup was received! Stats will be linked to your Discord ID soon.')]
+                    components: [new TextDisplayBuilder().setContent(
+                        buildNotLinkedText({ names, season: latestSeason, owner: isSelf ? null : user.username })
+                    )]
                 });
             }
-            if (user.id === interaction.user.id) {
+            if (isSelf) {
                 return interaction.editReply({
                     flags: MessageFlags.IsComponentsV2,
                     components: [
                         new TextDisplayBuilder().setContent('You haven\'t signed up yet.'),
-                        new TextDisplayBuilder().setContent('Register here: https://forms.gle/DKLWrwU9BzBMiT9X7')
+                        new TextDisplayBuilder().setContent(`Register here: ${REGISTER_URL}`)
                     ]
                 });
             } else {
